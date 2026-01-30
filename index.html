@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Quản lý Học phần - Firebase</title>
+    <style>
+        :root { --primary: #2563eb; --danger: #ef4444; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1e293b; }
+        
+        .form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; margin-bottom: 20px; }
+        input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; }
+        button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; transition: 0.3s; }
+        .btn-add { background: var(--primary); color: white; }
+        .btn-delete { background: var(--danger); color: white; padding: 5px 10px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #f1f5f9; padding: 12px; text-align: left; border-bottom: 2px solid #e2e8f0; }
+        td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        
+        .gpa-card { margin-top: 20px; padding: 15px; background: #eff6ff; border-radius: 8px; font-size: 1.2rem; font-weight: bold; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🎓 Quản Lý Học Phần & Điểm Số</h2>
+
+    <div class="form-grid">
+        <input type="text" id="subjectName" placeholder="Tên môn học...">
+        <input type="number" id="credits" placeholder="Tín chỉ">
+        <input type="number" id="score" placeholder="Điểm hệ 10" step="0.1">
+        <button class="btn-add" id="addBtn">Lưu điểm</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Học phần</th>
+                <th>Số tín chỉ</th>
+                <th>Điểm</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody id="dataTable">
+            </tbody>
+    </table>
+
+    <div class="gpa-card">
+        Điểm trung bình tích lũy: <span id="gpaValue">0.00</span>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } 
+    from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // --- THAY THẾ CẤU HÌNH FIREBASE CỦA BẠN TẠI ĐÂY ---
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT.appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const colRef = collection(db, 'hoc_phan');
+
+    // Thêm dữ liệu
+    document.getElementById('addBtn').addEventListener('click', async () => {
+        const name = document.getElementById('subjectName').value;
+        const credits = parseFloat(document.getElementById('credits').value);
+        const score = parseFloat(document.getElementById('score').value);
+
+        if(name && credits && score) {
+            await addDoc(colRef, { name, credits, score, createdAt: Date.now() });
+            document.querySelectorAll('input').forEach(i => i.value = '');
+        } else {
+            alert("Vui lòng nhập đủ thông tin!");
+        }
+    });
+
+    // Lắng nghe dữ liệu thời gian thực
+    onSnapshot(colRef, (snapshot) => {
+        let items = [];
+        let html = '';
+        let totalC = 0, totalS = 0;
+
+        snapshot.docs.forEach(doc => {
+            const data = doc.data();
+            items.push({ ...data, id: doc.id });
+            
+            totalC += data.credits;
+            totalS += (data.score * data.credits);
+
+            html += `
+                <tr>
+                    <td>${data.name}</td>
+                    <td>${data.credits}</td>
+                    <td>${data.score}</td>
+                    <td><button class="btn-delete" onclick="deleteData('${doc.id}')">Xóa</button></td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('dataTable').innerHTML = html;
+        const gpa = totalC > 0 ? (totalS / totalC).toFixed(2) : 0;
+        document.getElementById('gpaValue').innerText = gpa;
+    });
+
+    // Hàm xóa (Cần đưa ra window để dùng trong HTML)
+    window.deleteData = async (id) => {
+        if(confirm("Xác nhận xóa môn học này?")) {
+            await deleteDoc(doc(db, 'hoc_phan', id));
+        }
+    }
+</script>
+
+</body>
+</html>
